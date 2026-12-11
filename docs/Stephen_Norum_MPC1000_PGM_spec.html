@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta http-equiv="content-type" content="text/html; charset=UTF-8">
+<meta charset="utf-8">
+
+<title>Stephen Norum—MPC 1000 PGM File Format</title>
+
+<!--[if lt IE 9]>
+<script src="//html5shim.googlecode.com/svn/trunk/html5.js"></script>
+<![endif]-->
+
+<link href="Stephen%20Norum%E2%80%94MPC%201000%20PGM%20File%20Format_files/css_SwZV.css" rel="stylesheet" type="text/css">
+
+<link href="Stephen%20Norum%E2%80%94MPC%201000%20PGM%20File%20Format_files/main_SwZV.css" rel="stylesheet" type="text/css">
+
+<script type="text/javascript" async="" src="Stephen%20Norum%E2%80%94MPC%201000%20PGM%20File%20Format_files/js_SwZV"></script><script async="" src="Stephen%20Norum%E2%80%94MPC%201000%20PGM%20File%20Format_files/analytics_SwZV.js"></script><script>
+  (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+  (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+  m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+  })(window,document,'script','//www.google-analytics.com/analytics.js','ga');
+
+  ga('create', 'UA-47198901-3', 'mybunnyhug.org');
+  ga('send', 'pageview');
+</script>
+
+<style>
+
+.str {
+  color:#c03030;
+}
+
+.com {
+  color:#406040;
+}
+
+table {
+  border-collapse:collapse;
+  border-width: 2px 0;
+  border-style: solid;
+  border-color: black;
+}
+
+th {
+  border-width: 0 0 1px 0;
+  border-style: solid;
+  border-color: black;
+}
+
+td {
+  border:0;
+  text-align: center;
+  vertical-align:top;
+  font-family:sans-serif;
+  text-align:center;
+}
+
+th, td {
+  padding: 0.5em 2em;
+}
+
+
+table, td, th, pre {
+  font-family: Menlo, courier, monospace;
+}
+
+table.mpcTable {
+  margin-bottom:2em;
+}
+
+tr:nth-child(even) {
+  background:#f5f5f5;
+}
+
+.mpcTable {
+  width:150em;
+}
+
+.mpcTable td:nth-child(1) {
+  width:24em;
+}
+
+.mpcTable td:nth-child(2) {
+  width:7em;
+}
+
+.mpcTable td:nth-child(3) {
+  width:20em;
+  text-align:left;
+}
+
+.mpcTable td:nth-child(4) {
+  width:10em;
+}
+
+.mpcTable td:nth-child(5) {
+  width:13em;
+}
+
+.mpcTable td:nth-child(6) {
+  width:14em;
+  text-align:left;
+}
+
+.mpcTable td:nth-child(7) {
+  width:14em;
+  text-align:left;
+}
+
+.mpcTable td:nth-child(8) {
+  width:30em;
+  text-align:left;
+}
+
+.overview table {
+  border: 1px solid black;
+}
+
+.overview tr {
+  background: #fff;
+  border-width: 0 1px;
+  border-color: #000;
+  border-style: solid;
+}
+
+.overview td {
+  font-family:sans-serif;
+  vertical-align:middle;
+  padding: 0.5em 4em;
+}
+
+td.overview_group  {
+  border-left: 1px solid #000;
+  border-top: 1px dashed #000;
+  border-bottom: 1px dashed #000;
+}
+
+tr.overview_section {
+  border-top: 1px solid #000;
+}
+
+td.overview_ellipsis {
+  border-right: 1px solid white;
+  border-left: 1px solid white;
+}
+
+</style>
+</head>
+<body>
+
+<div id="container">
+<header>
+    <h1>MyBunnyhug</h1>
+</header>
+<nav>
+<ul class="page-nav">
+    <li><a href="https://mybunnyhug.org/">About</a></li>
+    <li><a href="https://mybunnyhug.org/software/">Software</a></li>
+    <li><a href="https://mybunnyhug.org/utilities/">Utilities</a></li>
+    <li class="current"><a href="https://mybunnyhug.org/fileformats/">File Formats</a></li>
+</ul>
+</nav>
+
+<section>
+<p>
+This page documents the <a href="http://www.akaipro.com/">Akai MPC 1000</a> PGM file format version 1.00.  This information is provided to help developers create software for the MPC 1000.  If information from this page is used in an application, I would love to hear about it.
+</p>
+<p>
+Send me an e-mail at
+<a href="mailto:Stephen%20Norum%20&lt;stephen@mybunnyhug.org&gt;">stephen@mybunnyhug.org</a>
+if you have any questions or comments.
+</p>
+<p>
+Take a look at <a href="https://mybunnyhug.org/software/">my other projects!</a>
+</p>
+</section>
+
+<section>
+<h2>Sample Code</h2>
+
+<p>
+Download sample MPC 1000 file loading and exporting Python code from <br>
+<a href="https://github.com/stephenn/pympc1000">https://github.com/stephenn/pympc1000</a>.
+</p>
+</section>
+
+<section>
+<h2>File Layout Overview</h2>
+
+<div style="width:700px">
+    <div style="float:right;" class="overview">
+    <table>
+        <tbody><tr class="overview_section"><td>Header</td></tr>
+
+        <tr class="overview_section"><td>Pad 0 Sample 0</td></tr>
+        <tr><td>Pad 0 Sample 1</td></tr>
+        <tr><td>Pad 0 Sample 2</td></tr>
+        <tr><td>Pad 0 Sample 3</td></tr>
+        <tr><td>Pad 0</td></tr>
+
+        <tr class="overview_section"><td>Pad 1 Sample 0</td></tr>
+        <tr><td>Pad 1 Sample 1</td></tr>
+        <tr><td>Pad 1 Sample 2</td></tr>
+        <tr><td>Pad 1 Sample 3</td></tr>
+        <tr><td>Pad 1</td></tr>
+
+        <tr class="overview_section"><td class="overview_ellipsis">.<br>.<br>.<br></td></tr>
+
+        <tr class="overview_section"><td>Pad 63 Sample 0</td></tr>
+        <tr><td>Pad 63 Sample 1</td></tr>
+        <tr><td>Pad 63 Sample 2</td></tr>
+        <tr><td>Pad 63 Sample 3</td></tr>
+        <tr><td>Pad 63</td></tr>
+
+        <tr class="overview_section"><td>MIDI</td></tr>
+
+        <tr class="overview_section"><td>Slider 0</td></tr>
+        <tr><td>Slider 1</td></tr>
+
+        <tr class="overview_section"><td>Footer</td></tr>
+    </tbody></table>
+    </div>
+
+    <p>
+    The MPC 1000 PGM file format has five sections: Header, Sample and Pad, MIDI, Slider, and Footer.
+    </p>
+    <p>
+    Up to four samples can be assigned to each of the sixty-four pads.
+    </p>
+</div>
+</section>
+
+<section>
+<h2>File Information and Conventions</h2>
+
+<p>
+All file values are encoded as little-endian 2's complement or ASCII.
+</p>
+
+<p>
+Symbol Definitions:
+</p><table>
+    <tbody><tr>
+        <th>Symbol</th>
+        <th>Description</th>
+        <th>Range</th>
+    </tr>
+    <tr>
+        <td>p</td>
+        <td>Pad number</td>
+        <td>0 – 63</td>
+    </tr>
+    <tr>
+        <td>s</td>
+        <td>Sample number</td>
+        <td>0 – 3</td>
+    </tr>
+    <tr>
+        <td>n</td>
+        <td>MIDI note number</td>
+        <td>0 – 127</td>
+    </tr>
+    <tr>
+        <td>r</td>
+        <td>Slider number</td>
+        <td>0 – 1</td>
+    </tr>
+</tbody></table>
+<p></p>
+</section>
+
+
+<section>
+<h2>File Layout</h2>
+
+<p>
+Header:
+</p><table class="mpcTable">
+<tbody><tr>
+    <th>Offset</th>
+    <th>Size</th>
+    <th>Description</th>
+    <th>Type</th>
+    <th>Value</th>
+    <th>Min Value</th>
+    <th>Max Value</th>
+    <th>Notes</th>
+</tr>
+<tr>
+    <td>0x00</td>
+    <td>2</td>
+    <td>File size in bytes</td>
+    <td>uint_16</td>
+    <td>0x2A04</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>0x02</td>
+    <td>2</td>
+    <td>Padding</td>
+    <td>–</td>
+    <td>0x00</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>0x04</td>
+    <td>16</td>
+    <td>Filetype String</td>
+    <td>int_8 array</td>
+    <td>"MPC1000 PGM 1.00"</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>0x14</td>
+    <td>4</td>
+    <td>Padding</td>
+    <td>–</td>
+    <td>0x00</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+</tbody></table>
+<p></p>
+
+<p>
+Sample Data:
+</p><table class="mpcTable">
+<tbody><tr>
+    <th>Offset</th>
+    <th>Size</th>
+    <th>Description</th>
+    <th>Type</th>
+    <th>Value</th>
+    <th>Min Value</th>
+    <th>Max Value</th>
+    <th>Notes</th>
+</tr>
+<tr>
+    <td>(p * 0xA4) + (s * 0x18) + 0x00</td>
+    <td>16</td>
+    <td>Sample Name</td>
+    <td>int_8 array</td>
+    <td>–</td>
+    <td>–</td>
+    <td>–</td>
+    <td>Extensionless name of assigned sample file. ASCII, right-padded to 16 bytes with 0x00. Only space, alphanumeric characters, and !#$%&amp;'()-@_{} are valid.</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + (s * 0x18) + 0x10</td>
+    <td>1</td>
+    <td>Padding</td>
+    <td>–</td>
+    <td>0x00</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + (s * 0x18) + 0x11</td>
+    <td>1</td>
+    <td>Level</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + (s * 0x18) + 0x12</td>
+    <td>1</td>
+    <td>Range Lower</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>Range Upper</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + (s * 0x18) + 0x13</td>
+    <td>1</td>
+    <td>Range Upper</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>Range Lower</td>
+    <td>127</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + (s * 0x18) + 0x14</td>
+    <td>2</td>
+    <td>Tuning</td>
+    <td>int_16</td>
+    <td>–</td>
+    <td>-3600</td>
+    <td>3600</td>
+    <td>Tuning in cents (1 semitone = 100 cents)</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + (s * 0x18) + 0x16</td>
+    <td>1</td>
+    <td>Play Mode</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>1</td>
+    <td>0="One Shot", 1="Note On"</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + (s * 0x18) + 0x17</td>
+    <td>1</td>
+    <td>Padding</td>
+    <td>–</td>
+    <td>0x00</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+</tbody></table>
+<p></p>
+
+<p>
+Pad Data:
+</p><table class="mpcTable">
+<tbody><tr>
+    <th>Offset</th>
+    <th>Size</th>
+    <th>Description</th>
+    <th>Type</th>
+    <th>Value</th>
+    <th>Min Value</th>
+    <th>Max Value</th>
+    <th>Notes</th>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x60</td>
+    <td>2</td>
+    <td>Padding</td>
+    <td>–</td>
+    <td>0x00</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x62</td>
+    <td>1</td>
+    <td>Voice Overlap</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>1</td>
+    <td>0="Poly", 1="Mono"</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x63</td>
+    <td>1</td>
+    <td>Mute Group</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>32</td>
+    <td>0="Off", 1 to 32</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x64</td>
+    <td>1</td>
+    <td>Padding</td>
+    <td>–</td>
+    <td>0x00</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x65</td>
+    <td>1</td>
+    <td>Unknown</td>
+    <td>int_8</td>
+    <td>0x01</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x66</td>
+    <td>1</td>
+    <td>Attack</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x67</td>
+    <td>1</td>
+    <td>Decay</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x68</td>
+    <td>1</td>
+    <td>Decay Mode</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>1</td>
+    <td>0="End", 1="Start"</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x69</td>
+    <td>2</td>
+    <td>Padding</td>
+    <td>–</td>
+    <td>0x00</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x6B</td>
+    <td>1</td>
+    <td>Velocity to Level</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x6C</td>
+    <td>5</td>
+    <td>Padding</td>
+    <td>–</td>
+    <td>0x00</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x71</td>
+    <td>1</td>
+    <td>Filter 1 Type</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>3</td>
+    <td>0="Off", 1="Lowpass", 2="Bandpass", 3="Highpass"</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x72</td>
+    <td>1</td>
+    <td>Filter 1 Freq</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x73</td>
+    <td>1</td>
+    <td>Filter 1 Res</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x74</td>
+    <td>4</td>
+    <td>Padding</td>
+    <td>–</td>
+    <td>0x00</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x78</td>
+    <td>1</td>
+    <td>Filter 1 Velocity to Frequency</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x79</td>
+    <td>1</td>
+    <td>Filter 2 Type</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>4</td>
+    <td>0="Off", 1="Lowpass", 2="Bandpass", 3="Highpass", 4="Link"</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x7A</td>
+    <td>1</td>
+    <td>Filter 2 Freq</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x7B</td>
+
+    <td>1</td>
+    <td>Filter 2 Res</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x7C</td>
+    <td>4</td>
+    <td>Padding</td>
+    <td>–</td>
+    <td>0x00</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x80</td>
+    <td>1</td>
+    <td>Filter 2 Velocity to Frequency</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x81</td>
+    <td>14</td>
+    <td>Padding</td>
+    <td>–</td>
+    <td>0x00</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x8F</td>
+    <td>1</td>
+    <td>Mixer Level</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x90</td>
+    <td>1</td>
+    <td>Mixer Pan</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>100</td>
+    <td>0 to 49=Left, 50=Center, 51 to 100=Right</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x91</td>
+    <td>1</td>
+    <td>Output</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>2</td>
+    <td>0="Stereo", 1="1-2", 2="3-4"</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x92</td>
+    <td>1</td>
+    <td>FX Send</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>2</td>
+    <td>0="Off", 1="1", 2="2"</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x93</td>
+    <td>1</td>
+    <td>FX Send Level</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x94</td>
+    <td>1</td>
+    <td>Filter Attenuation</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>2</td>
+    <td>0="0dB", 1="-6dB", 2="-12dB"</td>
+</tr>
+<tr>
+    <td>(p * 0xA4) + 0x95</td>
+    <td>15</td>
+    <td>Padding</td>
+    <td>–</td>
+    <td>0x00</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+</tbody></table>
+<p></p>
+
+<p>
+MIDI Data:
+</p><table class="mpcTable">
+<tbody><tr>
+    <th>Offset</th>
+    <th>Size</th>
+    <th>Description</th>
+    <th>Type</th>
+    <th>Value</th>
+    <th>Min Value</th>
+    <th>Max Value</th>
+    <th>Notes</th>
+</tr>
+<tr>
+    <td>0x2918 + p</td>
+    <td>1</td>
+    <td>Pad MIDI Note Values</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>127</td>
+    <td>MIDI note number associated with pad number, p (0 to 63)</td>
+</tr>
+<tr>
+    <td>0x2958 + n</td>
+    <td>1</td>
+    <td>MIDI Note Pad Values</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>64</td>
+    <td>Pad number (0 to 63) associated with the MIDI note number, n (0 to 127).  Unassigned MIDI note numbers are padded with 64, an out-of-range pad number.</td>
+</tr>
+<tr>
+    <td>0x29D8</td>
+    <td>1</td>
+    <td>MIDI Program Change</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>128</td>
+    <td>0="Off", 1 to 128</td>
+</tr>
+</tbody></table>
+<p></p>
+
+<p>
+Slider Data:
+</p><table class="mpcTable">
+<tbody><tr>
+    <th>Offset</th>
+    <th>Size</th>
+    <th>Description</th>
+    <th>Type</th>
+    <th>Value</th>
+    <th>Min Value</th>
+    <th>Max Value</th>
+    <th>Notes</th>
+</tr>
+<tr>
+    <td>(r * 0x0D) + 0x29D9</td>
+    <td>1</td>
+    <td>Slider r Pad</td>
+    <td>uint_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>63</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(r * 0x0D) + 0x29DA</td>
+    <td>1</td>
+    <td>Unknown</td>
+    <td>int_8</td>
+    <td>0x01</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(r * 0x0D) + 0x29DB</td>
+    <td>1</td>
+    <td>Slider r Parameter</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>4</td>
+    <td>0="Tune", 1="Filter", 2="Layer", 3="Attack", 4="Decay"</td>
+</tr>
+<tr>
+    <td>(r * 0x0D) + 0x29DC</td>
+    <td>1</td>
+    <td>Slider r Tune Low</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>-120</td>
+    <td>Slider r Tune High</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(r * 0x0D) + 0x29DD</td>
+    <td>1</td>
+    <td>Slider r Tune High</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>Slider r Tune Low</td>
+    <td>120</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(r * 0x0D) + 0x29DE</td>
+    <td>1</td>
+    <td>Slider r Filter Low</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>-50</td>
+    <td>Slider r Filter High</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(r * 0x0D) + 0x29DF</td>
+    <td>1</td>
+    <td>Slider r Filter High</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>Slider r Filter Low</td>
+    <td>50</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(r * 0x0D) + 0x29E0</td>
+    <td>1</td>
+    <td>Slider r Layer Low</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>Slider r Layer High</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(r * 0x0D) + 0x29E1</td>
+    <td>1</td>
+    <td>Slider r Layer High</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>Slider r Layer Low</td>
+    <td>127</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(r * 0x0D) + 0x29E2</td>
+    <td>1</td>
+    <td>Slider r Attack Low</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>Slider r Attack High</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(r * 0x0D) + 0x29E3</td>
+    <td>1</td>
+    <td>Slider r Attack High</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>Slider r Attack Low</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(r * 0x0D) + 0x29E4</td>
+    <td>1</td>
+    <td>Slider r Decay Low</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>0</td>
+    <td>Slider r Decay High</td>
+    <td>&nbsp;</td>
+</tr>
+<tr>
+    <td>(r * 0x0D) + 0x29E5</td>
+    <td>1</td>
+    <td>Slider r Decay High</td>
+    <td>int_8</td>
+    <td>–</td>
+    <td>Slider r Decay Low</td>
+    <td>100</td>
+    <td>&nbsp;</td>
+</tr>
+</tbody></table>
+<p></p>
+
+<p>
+Footer Data:
+</p><table class="mpcTable">
+<tbody><tr>
+    <th>Offset</th>
+    <th>Size</th>
+    <th>Description</th>
+    <th>Type</th>
+    <th>Value</th>
+    <th>Min Value</th>
+    <th>Max Value</th>
+    <th>Notes</th>
+</tr>
+<tr>
+    <td>0x29F3</td>
+    <td>17</td>
+    <td>Padding</td>
+    <td>–</td>
+    <td>0x00</td>
+    <td>–</td>
+    <td>–</td>
+    <td>&nbsp;</td>
+</tr>
+</tbody></table>
+<p></p>
+</section>
+
+<section>
+<h2>File Layout: Python Struct Encoding</h2>
+
+<p>
+The MPC 1000 PGM file format is documented below using Python <a href="https://docs.python.org/library/struct.html">struct</a> module format strings.
+</p>
+
+<p>
+</p><div class="code">
+<pre>header = (
+  <span class="str">'&lt;'</span>    <span class="com"># Little-endian</span>
+  <span class="str">'H'</span>    <span class="com"># File size</span>
+  <span class="str">'2x'</span>   <span class="com"># Padding</span>
+  <span class="str">'16s'</span>  <span class="com"># "MPC1000 PGM 1.00"</span>
+  <span class="str">'4x'</span>   <span class="com"># Padding</span>
+)
+
+sample = (
+  <span class="str">'&lt;'</span>    <span class="com"># Little-endian</span>
+  <span class="str">'16s'</span>  <span class="com"># Sample Name</span>
+  <span class="str">'x'</span>    <span class="com"># Padding</span>
+  <span class="str">'B'</span>    <span class="com"># Level</span>
+  <span class="str">'B'</span>    <span class="com"># Range Upper</span>
+  <span class="str">'B'</span>    <span class="com"># Range Lower</span>
+  <span class="str">'h'</span>    <span class="com"># Tuning</span>
+  <span class="str">'B'</span>    <span class="com"># Play Mode (0="One Shot", 1="Note On")</span>
+  <span class="str">'x'</span>    <span class="com"># Padding</span>
+)
+
+pad = (
+  <span class="str">'&lt;'</span>    <span class="com">#  Little-endian</span>
+  <span class="str">'2x'</span>   <span class="com">#  Padding</span>
+  <span class="str">'b'</span>    <span class="com">#  Voice Overlap (0="Poly", 1="Mono")</span>
+  <span class="str">'b'</span>    <span class="com">#  Mute Group (0="Off", 1 to 32)</span>
+  <span class="str">'x'</span>    <span class="com">#  Padding</span>
+  <span class="str">'B'</span>    <span class="com">#  Unknown</span>
+  <span class="str">'B'</span>    <span class="com">#  Attack   </span>
+  <span class="str">'B'</span>    <span class="com">#  Decay </span>
+  <span class="str">'B'</span>    <span class="com">#  Decay Mode (0="End", 1="Start")</span>
+  <span class="str">'2x'</span>   <span class="com">#  Padding </span>
+  <span class="str">'B'</span>    <span class="com">#  Velocity to Level    </span>
+  <span class="str">'5x'</span>   <span class="com">#  Padding </span>
+  <span class="str">'b'</span>    <span class="com">#  Filter 1 Type (0="Off", 1="Lowpass", 2="Bandpass", 3="Highpass")</span>
+  <span class="str">'B'</span>    <span class="com">#  Filter 1 Freq    </span>
+  <span class="str">'B'</span>    <span class="com">#  Filter 1 Res </span>
+  <span class="str">'4x'</span>   <span class="com">#  Padding</span>
+  <span class="str">'B'</span>    <span class="com">#  Filter 1 Velocity to Frequency   </span>
+  <span class="str">'B'</span>    <span class="com">#  Filter 2 Type (0="Off", 1="Lowpass", 2="Bandpass", 3="Highpass", 4="Link")</span>
+  <span class="str">'B'</span>    <span class="com">#  Filter 2 Freq    </span>
+  <span class="str">'B'</span>    <span class="com">#  Filter 2 Res </span>
+  <span class="str">'4x'</span>   <span class="com">#  Padding</span>
+  <span class="str">'B'</span>    <span class="com">#  Filter 2 Velocity to Frequency   </span>
+  <span class="str">'14x'</span>  <span class="com">#  Padding  </span>
+  <span class="str">'B'</span>    <span class="com">#  Mixer Level </span>
+  <span class="str">'B'</span>    <span class="com">#  Mixer Pan (0 to 49=Left, 50=Center, 51 to 100=Right)</span>
+  <span class="str">'B'</span>    <span class="com">#  Output (0="Stereo", 1="1-2", 2="3-4")</span>
+  <span class="str">'B'</span>    <span class="com">#  FX Send (0="Off", 1="1", 2="2")</span>
+  <span class="str">'B'</span>    <span class="com">#  FX Send Level </span>
+  <span class="str">'B'</span>    <span class="com">#  Filter Attenuation (0="0dB", 1="-6dB", 2="-12dB")</span>
+  <span class="str">'15x'</span>  <span class="com">#  Padding</span>
+)
+
+midi = (
+  <span class="str">'&lt;'</span>    <span class="com"># Little-endian</span>
+  <span class="str">'64B'</span>  <span class="com"># Pad MIDI note mapping</span>
+  <span class="str">'128B'</span> <span class="com"># MIDI note pad mapping</span>
+  <span class="str">'B'</span>    <span class="com"># MIDI Program Change (0="Off", 1 to 128)</span>
+)
+
+slider = (
+  <span class="str">'&lt;'</span>    <span class="com"># Little-endian</span>
+  <span class="str">'B'</span>    <span class="com"># Slider Pad</span>
+  <span class="str">'B'</span>    <span class="com"># Unknown</span>
+  <span class="str">'B'</span>    <span class="com"># Slider Parameter (0="Tune", 1="Filter", 2="Layer", 3="Attack", 4="Decay")</span>
+  <span class="str">'b'</span>    <span class="com"># Slider Tune Low  </span>
+  <span class="str">'b'</span>    <span class="com"># Slider Tune High</span>
+  <span class="str">'b'</span>    <span class="com"># Slider Filter Low   </span>
+  <span class="str">'b'</span>    <span class="com"># Slider Filter High  </span>
+  <span class="str">'B'</span>    <span class="com"># Slider Layer Low    </span>
+  <span class="str">'B'</span>    <span class="com"># Slider Layer High   </span>
+  <span class="str">'B'</span>    <span class="com"># Slider Attack Low   </span>
+  <span class="str">'B'</span>    <span class="com"># Slider Attack High  </span>
+  <span class="str">'B'</span>    <span class="com"># Slider Decay Low    </span>
+  <span class="str">'B'</span>    <span class="com"># Slider Decay High   </span>
+)
+
+footer = (
+  <span class="str">'&lt;'</span>    <span class="com"># Little-endian</span>
+  <span class="str">'17x'</span>  <span class="com"># Padding</span>
+)
+</pre>
+</div>
+<p></p>
+</section>
+
+
+
+</div>
+<div class="push"><!--Sticky Footer Push--></div>
+
+<footer>
+<a href="mailto:Stephen%20Norum%20&lt;stephen@mybunnyhug.org&gt;">Stephen Norum<br>stephen@mybunnyhug.org</a>
+</footer>
+<script type="module" src="Stephen%20Norum%E2%80%94MPC%201000%20PGM%20File%20Format_files/vce701823e78c4301a35b7e07294d87301792088814092_SwZV.js" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon="{&quot;version&quot;:&quot;2024.11.0&quot;,&quot;token&quot;:&quot;89a5d269302d4365bc3352222ef78c8f&quot;,&quot;r&quot;:1,&quot;spa&quot;:2}" crossorigin="anonymous"></script>
+
+
+</body></html>

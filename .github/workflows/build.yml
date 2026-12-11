@@ -1,0 +1,77 @@
+name: build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Publish a release with this tag (e.g. v0.1.0). Leave empty to just build."
+        required: false
+        default: ""
+
+jobs:
+  # The shipping build: MSVC on Windows, tests run natively, onethou.exe uploaded.
+  windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -A x64 -DONETHOU_BUILD_TESTS=ON
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        working-directory: build
+        run: ctest -C Release --output-on-failure
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $dist = "dist/onethou"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+          Copy-Item "build/bin/onethou.exe" $dist
+          Copy-Item "README.md" $dist
+          Copy-Item "docs" "$dist/docs" -Recurse
+          Compress-Archive -Path "$dist/*" -DestinationPath onethou-windows-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: onethou-windows-x64
+          path: onethou-windows-x64.zip
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          name: onethou ${{ inputs.release_tag || github.ref_name }}
+          files: onethou-windows-x64.zip
+          generate_release_notes: true
+
+  # A second toolchain (mingw-w64) to catch MSVC-only assumptions, plus the
+  # format/DSP tests run natively on Linux.
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchains
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 ninja-build
+      - name: Native tests
+        run: |
+          cmake -B build/host -G Ninja -DONETHOU_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/host
+          ./build/host/tests/onethou_tests
+      - name: Cross-compile onethou.exe
+        run: |
+          cmake -B build/win64 -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake \
+            -DCMAKE_BUILD_TYPE=Release -DONETHOU_WERROR=ON
+          cmake --build build/win64
+          file build/win64/bin/onethou.exe
