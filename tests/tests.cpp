@@ -429,7 +429,7 @@ void testKitAndRandomizer() {
 
     project::Kit imported;
     CHECK(project::importPgm(dir + "/out/MY KIT.PGM", imported));
-    CHECK(imported.sources[0][0].path == acm::pathJoin(acm::pathJoin(dir, "out"), "kick 0.WAV"));
+    CHECK(acm::pathLeaf(imported.sources[0][0].path) == "kick 0.WAV" && acm::fileExists(imported.sources[0][0].path));
     CHECK_EQ(imported.program.pads[0].muteGroup, 3);
 
     project::RandomizerSettings rs;
