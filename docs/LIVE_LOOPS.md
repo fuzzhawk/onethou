@@ -62,7 +62,8 @@ that mutes it.
 ### 4. Play, then switch to TRACK MUTE
 
 1. Press **PLAY START**. All loops play together.
-2. Press **MODE**, then the pad labelled **TRACK MUTE**. The screen shows 16
+2. Press the **TRACK MUTE** button. It is its own button, in the row with
+   FULL LEVEL, 16 LEVELS and NEXT SEQ, not a MODE pad. The screen shows 16
    track names laid out like the pads.
 3. Hit a pad to **mute** that track (that loop); hit it again to **unmute** it.
    Pad 1 is loop 1, pad 2 is loop 2, and so on. The screen shows which tracks
