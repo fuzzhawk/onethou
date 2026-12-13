@@ -7,6 +7,7 @@
 #include "mpc/Sequence.h"
 #include "project/Kit.h"
 #include "project/LoopExport.h"
+#include "project/MultiLoop.h"
 #include "project/Randomizer.h"
 
 #include <cmath>
@@ -398,6 +399,43 @@ void testLoopExport() {
     CHECK(p.pads[15].layers[0].name == "BEAT96-16");
 }
 
+void testLiveLoops() {
+    std::printf("live loops\n");
+    const std::string dir = tempDir() + "/live";
+    acm::createDirectories(dir);
+    acm::audiofile::writeWav(dir + "/drums.wav", *clickLoop(100.0, 8));    // 2 bars at 100
+    acm::audiofile::writeWav(dir + "/bass.wav", *clickLoop(98.0, 16));     // 4 bars at 98
+    acm::audiofile::writeWav(dir + "/keys.wav", *clickLoop(100.0, 12));    // 3 bars
+
+    project::LiveLoopSettings s;
+    s.name = "JAM";
+    s.bpm = 100.0;
+    s.loops = { { dir + "/drums.wav", "", 2, 100.0 }, { dir + "/bass.wav", "", 4, 98.0 }, { dir + "/keys.wav", "", 3, 100.0 } };
+    CHECK_EQ(project::liveSequenceBars(s), 12);
+    auto report = project::exportLiveLoops(s, dir + "/out");
+    CHECK(report.ok);
+    CHECK_EQ(report.samplesWritten, 3);
+
+    std::vector<std::uint8_t> bytes;
+    CHECK(acm::readFileBytes(dir + "/out/JAM.SEQ", bytes));
+    mpc::Sequence seq;
+    CHECK(mpc::readSequence(bytes.data(), bytes.size(), seq));
+    CHECK_EQ(seq.bars, 12);
+    CHECK(seq.trackProgram[1] == "JAM" && seq.trackProgram[3] == "JAM");
+    CHECK(seq.trackName[2] == "bass");
+    int perTrack[4] = {};
+    for (const auto& e : seq.events) {
+        if (e.track >= 1 && e.track <= 3) ++perTrack[e.track];
+        if (e.track == 2) CHECK_EQ(e.note, 36);   // pad A02's note
+    }
+    CHECK_EQ(perTrack[1], 6);   // 12 bars / 2
+    CHECK_EQ(perTrack[2], 3);   // 12 / 4
+    CHECK_EQ(perTrack[3], 4);   // 12 / 3
+    auto wav = acm::audiofile::load(dir + "/out/bass.WAV");
+    CHECK(wav != nullptr);
+    if (wav) CHECK_EQ(wav->frames(), static_cast<std::int64_t>(4 * 4 * 60 * 44100 / 100));   // exactly 4 bars at 100
+}
+
 void testKitAndRandomizer() {
     std::printf("kit + randomizer\n");
     const std::string dir = tempDir() + "/kit";
@@ -471,6 +509,7 @@ int main() {
     testRender();
     testTempo();
     testLoopExport();
+    testLiveLoops();
     testKitAndRandomizer();
     std::printf("\n%d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

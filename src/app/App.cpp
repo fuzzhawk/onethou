@@ -79,6 +79,7 @@ bool App::initialise() {
 
     kitView_.initialise(&ctx_);
     loopView_.initialise(&ctx_);
+    liveView_.initialise(&ctx_);
     randomView_.initialise(&ctx_);
 
     browser_.onPreview = [this](const std::string& p) { preview(p); };
@@ -88,6 +89,7 @@ bool App::initialise() {
         switch (tab_) {
             case Tab::Kit: kitView_.useFile(p); break;
             case Tab::Loop: loopView_.loadLoop(p); break;
+            case Tab::Live: liveView_.addLoop(p); break;
             case Tab::Random: randomView_.useFolder(p); break;
         }
     };
@@ -99,6 +101,7 @@ bool App::initialise() {
     };
     kitView_.onUseSelected = useSelected([this](const std::string& p) { kitView_.useFile(p); });
     loopView_.onUseSelected = useSelected([this](const std::string& p) { loopView_.loadLoop(p); });
+    liveView_.onUseSelected = useSelected([this](const std::string& p) { liveView_.addLoop(p); });
     randomView_.onOpenInKitEditor = [this](const project::Kit& kit) {
         ctx_.kit = kit;
         ctx_.kitPath.clear();
@@ -183,6 +186,7 @@ void App::frame(float dt) {
     switch (tab_) {
         case Tab::Kit: kitView_.render(area); break;
         case Tab::Loop: loopView_.render(area); break;
+        case Tab::Live: liveView_.render(area); break;
         case Tab::Random: randomView_.render(area); break;
     }
 
@@ -229,6 +233,7 @@ void App::drawTopBar(Rect area) {
 
     struct TabDef { const char* label; Tab tab; };
     for (TabDef d : { TabDef{ "KIT BUILDER", Tab::Kit }, TabDef{ "LOOP > SONG", Tab::Loop },
+                      TabDef{ "LIVE LOOPS", Tab::Live },
                       TabDef{ "KIT RANDOMIZER", Tab::Random } }) {
         Rect r = area.removeFromLeft(t.scaled(140.0f));
         area.removeFromLeft(t.smallPadding);

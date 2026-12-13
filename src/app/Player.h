@@ -31,6 +31,7 @@ using audio::SamplePtr;
 // Voice tags: who started a voice, so it can be stopped or followed.
 inline constexpr int kTagPreview = 1000;   // the browser
 inline constexpr int kTagLoop = 1001;      // the loop view
+inline constexpr int kTagLive = 1100;      // live loops: 1100 + loop index
 // Pads use their pad index (0..63).
 
 struct PlayOptions {
@@ -61,7 +62,11 @@ public:
     double sampleRate() const { return deviceRate_; }
 
     void play(const SamplePtr& buffer, const PlayOptions& options);
+    // Starts several voices on the same sample frame (the live-loop mix).
+    void playTogether(const std::vector<std::pair<SamplePtr, PlayOptions>>& voices);
     void stop(int tag);
+    // Changes the gain of every voice with `tag`, smoothly (no click).
+    void setGain(int tag, float gain);
     void stopAll();
     bool playing(int tag) const;
     // Playback position of the newest voice with `tag`, in source frames, or -1.
@@ -78,11 +83,13 @@ private:
         double step = 1.0;
         std::int64_t end = 0;
         float fade = 1.0f;          // release fade on stop
+        float gainNow = 1.0f;       // follows options.gain over ~10 ms
         bool stopping = false;
         std::uint64_t serial = 0;
     };
 
     void render(float* output, int channels, int frames);
+    void addVoice(const SamplePtr& buffer, const PlayOptions& options);   // mutex held
 
     std::unique_ptr<acm::platform::AudioDevice> device_;
     double deviceRate_ = 48000.0;

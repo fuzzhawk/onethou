@@ -45,7 +45,22 @@ bool Player::running() const { return device_ && device_->running(); }
 void Player::play(const SamplePtr& buffer, const PlayOptions& o) {
     if (!buffer || buffer->empty()) return;
     std::lock_guard<std::mutex> lock(mutex_);
+    addVoice(buffer, o);
+}
 
+void Player::playTogether(const std::vector<std::pair<SamplePtr, PlayOptions>>& voices) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (const auto& [buffer, o] : voices)
+        if (buffer && !buffer->empty()) addVoice(buffer, o);
+}
+
+void Player::setGain(int tag, float gain) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto& v : voices_)
+        if (v.options.tag == tag) v.options.gain = gain;
+}
+
+void Player::addVoice(const SamplePtr& buffer, const PlayOptions& o) {
     for (auto& v : voices_) {
         const bool sameTag = o.exclusive && v.options.tag == o.tag;
         const bool choked = std::find(o.choke.begin(), o.choke.end(), v.options.tag) != o.choke.end();
@@ -59,6 +74,7 @@ void Player::play(const SamplePtr& buffer, const PlayOptions& o) {
     v.options.start = std::clamp<std::int64_t>(o.start, 0, std::max<std::int64_t>(0, v.end - 1));
     v.position = o.reverse ? static_cast<double>(v.end - 1) : static_cast<double>(v.options.start);
     v.step = buffer->sampleRate() / deviceRate_ * std::pow(2.0, o.cents / 1200.0);
+    v.gainNow = o.gain;
     v.serial = ++serial_;
     voices_.push_back(std::move(v));
 }
@@ -101,6 +117,7 @@ void Player::render(float* out, int channels, int frames) {
 
     const float master = std::clamp(volume, 0.0f, 1.5f);
     const float releaseStep = 1.0f / (0.005f * static_cast<float>(deviceRate_));   // 5 ms
+    const float gainStep = 1.0f / (0.010f * static_cast<float>(deviceRate_));      // 10 ms
     float peak = 0.0f;
 
     for (auto& v : voices_) {
@@ -132,7 +149,10 @@ void Player::render(float* out, int channels, int frames) {
 
             const auto idx = static_cast<std::int64_t>(v.position);
             const float frac = static_cast<float>(v.position - static_cast<double>(idx));
-            float gain = o.gain * v.fade * master;
+            if (v.gainNow != o.gain)
+                v.gainNow = v.gainNow < o.gain ? std::min(o.gain, v.gainNow + gainStep)
+                                               : std::max(o.gain, v.gainNow - gainStep);
+            float gain = v.gainNow * v.fade * master;
             if (fadeInFrames > 0.0f) {
                 const double into = o.reverse ? end - v.position : v.position - start;
                 if (into < fadeInFrames) gain *= static_cast<float>(into) / fadeInFrames;

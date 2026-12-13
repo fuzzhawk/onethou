@@ -36,6 +36,12 @@ running the workflow with `release_tag`) publishes a release.
 - Fit to tempo resamples the loop slightly, so it lasts exactly N bars at the stored BPM and never drifts.
 - Export writes `NAME.PGM`, `NAME.SEQ` and the WAVs. On the MPC, load the program and the sequence, then press PLAY.
 
+**Live loops** (see [docs/LIVE_LOOPS.md](docs/LIVE_LOOPS.md) for the MPC steps)
+- Up to 16 loops, each on its own pad (A01-A16) and its own sequencer track (1-16), in one program and one looping sequence.
+- Each loop is fitted to a whole number of bars at the song tempo. Loops of different lengths are allowed: the sequence lasts long enough for all of them to come round evenly.
+- Play mix and the pad grid preview it: click pads to mute and unmute loops, as TRACK MUTE does on the MPC.
+- On the MPC, load the program and sequence, press PLAY START, then TRACK MUTE. Pads 1-16 switch the loops on and off, so you can build song sections live.
+
 **Kit randomizer**
 - Pick a folder for each pad, with or without subfolders, and export any number of programs.
 - Files are drawn without repeats until a folder is used up. Each file is written once and shared by all the programs.

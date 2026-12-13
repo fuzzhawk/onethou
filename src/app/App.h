@@ -8,6 +8,7 @@
 #include "Context.h"
 #include "KitView.h"
 #include "LoopView.h"
+#include "LiveLoopView.h"
 #include "RandomView.h"
 
 #include <string>
@@ -23,7 +24,7 @@ public:
     const std::string& errorText() const { return error_; }
 
 private:
-    enum class Tab { Kit, Loop, Random };
+    enum class Tab { Kit, Loop, Live, Random };
 
     void frame(float dt);
     void drawTopBar(Rect area);
@@ -47,6 +48,7 @@ private:
     Browser browser_;
     KitView kitView_;
     LoopView loopView_;
+    LiveLoopView liveView_;
     RandomView randomView_;
     Tab tab_ = Tab::Kit;
     std::string pendingPreview_;

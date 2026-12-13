@@ -14,6 +14,7 @@ add_library(onethou_core STATIC
     mpc/Sequence.cpp
     project/Kit.cpp
     project/LoopExport.cpp
+    project/MultiLoop.cpp
     project/Randomizer.cpp
     $<$<BOOL:${WIN32}>:platform/MediaDecoder.cpp>
 )
@@ -36,6 +37,7 @@ add_executable(onethou WIN32
     app/Browser.cpp
     app/KitView.cpp
     app/LoopView.cpp
+    app/LiveLoopView.cpp
     app/RandomView.cpp
     app/Player.cpp
     app/Widgets.cpp
