@@ -435,6 +435,13 @@ void KitView::drawEditor(Rect area) {
         title.removeFromRight(t.smallPadding);
         Rect play = title.removeFromRight(t.scaled(60.0f));
         if (ui.button(ui.id("playpad"), play, "Play")) playPad(pad_);
+        title.removeFromRight(t.smallPadding);
+        Rect live = title.removeFromRight(t.scaled(100.0f));
+        bool hasAudio = false;
+        for (const auto& s : ctx_->kit.sources[static_cast<std::size_t>(pad_)]) hasAudio |= !s.empty();
+        if (ui.button(ui.id("tolive"), live, "Send to live", Ui::ButtonStyle::Normal, false, hasAudio)
+            && ctx_->sendPadToLive)
+            ctx_->sendPadToLive(pad_);
     }
     area.removeFromTop(t.smallPadding);
 

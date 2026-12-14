@@ -14,6 +14,31 @@ namespace {
 double storedBpm(double bpm) { return std::clamp(std::round(bpm * 10.0) / 10.0, 30.0, 300.0); }
 }
 
+std::string LiveOneShot::label() const {
+    for (const auto& s : sources)
+        if (!s.empty()) return s.mpcName.empty() ? acm::pathStem(s.path) : s.mpcName;
+    return "(empty)";
+}
+
+bool isLoopPad(const LiveLoopSettings& s, int pad) {
+    return pad >= 0 && pad < std::min<int>(static_cast<int>(s.loops.size()), kMaxLiveLoops);
+}
+
+int freeLivePad(const LiveLoopSettings& s, int preferred, int ignore) {
+    const auto free = [&](int pad) {
+        if (pad < 0 || pad >= mpc::kPads || isLoopPad(s, pad)) return false;
+        for (std::size_t i = 0; i < s.oneShots.size(); ++i)
+            if (static_cast<int>(i) != ignore && s.oneShots[i].pad == pad) return false;
+        return true;
+    };
+    if (free(preferred)) return preferred;
+    for (int p = 16; p < mpc::kPads; ++p)
+        if (free(p)) return p;
+    for (int p = 0; p < 16; ++p)
+        if (free(p)) return p;
+    return -1;
+}
+
 int liveSequenceBars(const LiveLoopSettings& s) {
     long long bars = 1;
     for (const auto& l : s.loops) {
@@ -68,7 +93,7 @@ ExportReport exportLiveLoops(const LiveLoopSettings& s, const std::string& folde
         return report;
     }
 
-    const std::string base = mpc::sanitiseName(s.name.empty() ? "LIVE" : s.name);
+    const std::string base = mpc::smartName(s.name.empty() ? "LIVE" : s.name);
     const double bpm = storedBpm(s.bpm);
     const int beats = std::clamp(s.beatsPerBar, 1, 16);
 
@@ -128,6 +153,36 @@ ExportReport exportLiveLoops(const LiveLoopSettings& s, const std::string& folde
             e.length = static_cast<int>(std::min<std::uint32_t>(loopTicks, 0xFFFF));
             seq.events.push_back(e);
         }
+    }
+
+    // Finger-drumming pads: copied whole, samples written alongside the loops.
+    {
+        SampleWriter writer;
+        writer.folder = folder;
+        writer.report = &report;
+        writer.takenNames = taken;
+        std::vector<int> used;
+        int n = 0;
+        for (const auto& shot : s.oneShots) {
+            ++n;
+            if (progress)
+                progress(0.95f, "one-shot " + std::to_string(n) + ": " + shot.label());
+            if (shot.pad < 0 || shot.pad >= mpc::kPads || isLoopPad(s, shot.pad)
+                || std::find(used.begin(), used.end(), shot.pad) != used.end()) {
+                report.warnings.push_back(shot.label() + ": pad " + mpc::padLabel(std::clamp(shot.pad, 0, 63))
+                                          + " is taken by a loop or another one-shot; skipped");
+                continue;
+            }
+            used.push_back(shot.pad);
+            auto& pad = program.pads[static_cast<std::size_t>(shot.pad)];
+            pad = shot.settings;
+            for (int l = 0; l < mpc::kLayers; ++l) {
+                const auto& src = shot.sources[static_cast<std::size_t>(l)];
+                auto& layer = pad.layers[static_cast<std::size_t>(l)];
+                layer.name = src.empty() ? std::string{} : writer.write(src.path, src.render, src.mpcName);
+            }
+        }
+        taken = writer.takenNames;
     }
 
     if (report.samplesWritten == 0) {

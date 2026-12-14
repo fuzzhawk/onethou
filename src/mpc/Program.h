@@ -128,9 +128,22 @@ void clampProgram(Program& program);
 // accents are folded to their base letter where that is obvious.
 std::string sanitiseName(const std::string& utf8Name, std::size_t maxLength = kMaxNameLength);
 
-// Returns `base` sanitised, or with a numeric suffix squeezed into 16
-// characters if it collides (case-insensitively, as FAT does) with `taken`.
-// The result is added to `taken`.
+// Shortens a name to fit `maxLength` while keeping it readable, instead of
+// cutting it off:
+//   1. drops filler words (loop, sample, wav, final, copy ...), keeping numbers;
+//   2. joins the words CamelCase instead of with spaces or underscores;
+//   3. takes the inner vowels out of the longest words (Snare -> Snr);
+//   4. shortens the longest words, numbers last;
+//   5. cuts what is still left over.
+// The result is also sanitised. A name that already fits is only sanitised.
+std::string smartName(const std::string& utf8Name, std::size_t maxLength = kMaxNameLength);
+
+// Track names on the MPC's screens: the MPC's own are "Track01" etc.
+inline constexpr std::size_t kMaxTrackNameLength = 7;
+
+// Returns `base` shortened with smartName, or with a number squeezed in if it
+// collides (case-insensitively, as FAT does) with `taken`. The result is added
+// to `taken`.
 std::string uniqueName(const std::string& base, std::vector<std::string>& taken,
                        std::size_t maxLength = kMaxNameLength);
 

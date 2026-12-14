@@ -101,6 +101,7 @@ bool App::initialise() {
     };
     kitView_.onUseSelected = useSelected([this](const std::string& p) { kitView_.useFile(p); });
     loopView_.onUseSelected = useSelected([this](const std::string& p) { loopView_.loadLoop(p); });
+    ctx_.sendPadToLive = [this](int pad) { liveView_.addOneShot(ctx_.kit, pad); };
     liveView_.onUseSelected = useSelected([this](const std::string& p) { liveView_.addLoop(p); });
     randomView_.onOpenInKitEditor = [this](const project::Kit& kit) {
         ctx_.kit = kit;

@@ -26,6 +26,8 @@ public:
     void render(const Rect& bounds);
 
     void addLoop(const std::string& path);
+    // Copies pad `pad` of `kit` in as a finger-drumming one-shot.
+    void addOneShot(const project::Kit& kit, int pad);
     void exportLoops();
 
     std::function<void()> onUseSelected;
@@ -39,6 +41,8 @@ private:
     void removeLoop(int index);
     void moveLoop(int from, int to);
     void drawPadGrid(const Rect& area);
+    void drawOneShots(Rect area);
+    void playOneShot(int index);
 
     Context* ctx_ = nullptr;
     project::LiveLoopSettings settings_;

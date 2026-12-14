@@ -36,7 +36,7 @@ void Kit::assign(int pad, const std::string& path, int layer) {
     LayerSource& src = padSources[static_cast<std::size_t>(layer)];
     src.path = path;
     src.render = defaultRender;
-    src.mpcName = mpc::sanitiseName(acm::pathStem(path));
+    src.mpcName = mpc::smartName(acm::pathStem(path));
     auto& l = program.pads[static_cast<std::size_t>(pad)].layers[static_cast<std::size_t>(layer)];
     l.name = src.mpcName;
 }
@@ -270,7 +270,7 @@ bool importPgm(const std::string& path, Kit& kit, std::string* error) {
 
     Kit result;
     result.defaultRender = kit.defaultRender;
-    result.name = mpc::sanitiseName(acm::pathStem(path));
+    result.name = mpc::smartName(acm::pathStem(path));
     result.program = program;
 
     const std::string folder = acm::pathParent(path);
@@ -370,7 +370,7 @@ ExportReport exportKit(const Kit& kit, const std::string& folder, const Progress
             ++done;
         }
 
-    const std::string pgmName = mpc::sanitiseName(kit.name.empty() ? "KIT" : kit.name);
+    const std::string pgmName = mpc::smartName(kit.name.empty() ? "KIT" : kit.name);
     const auto bytes = mpc::writeProgram(program);
     std::string writeError;
     if (!acm::writeFileBytes(acm::pathJoin(folder, (pgmName.empty() ? "KIT" : pgmName) + ".PGM"),

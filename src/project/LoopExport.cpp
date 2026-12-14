@@ -70,7 +70,7 @@ ExportReport exportLoop(const LoopExportSettings& s, const std::string& folder, 
         return report;
     }
 
-    const std::string base = mpc::sanitiseName(s.name.empty() ? acm::pathStem(s.sourcePath) : s.name);
+    const std::string base = mpc::smartName(s.name.empty() ? acm::pathStem(s.sourcePath) : s.name);
     const auto& audio = *preview.audio;
 
     mpc::Program program;
@@ -115,7 +115,7 @@ ExportReport exportLoop(const LoopExportSettings& s, const std::string& folder, 
         } else {
             char suffix[8];
             std::snprintf(suffix, sizeof(suffix), "-%02d", i + 1);
-            name = mpc::uniqueName(base.substr(0, mpc::kMaxNameLength - 3) + suffix, taken);
+            name = mpc::uniqueName(mpc::smartName(base, mpc::kMaxNameLength - 3) + suffix, taken);
         }
 
         std::string err;

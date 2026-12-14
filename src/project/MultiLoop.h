@@ -13,6 +13,7 @@
 #include "Kit.h"
 #include "../audio/Loader.h"
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -27,8 +28,20 @@ struct LiveLoop {
     float levelDb = 0.0f;        // trim between loops
 };
 
+// A pad for finger drumming, sent over from the kit tab: everything about
+// the pad (layers, tuning, filters, mute group ...) and where its audio comes
+// from. It plays only when hit; no track triggers it.
+struct LiveOneShot {
+    int pad = 16;                                          // 0..63, not a loop's pad
+    mpc::Pad settings;
+    std::array<LayerSource, mpc::kLayers> sources;
+
+    std::string label() const;                             // for lists: first layer's name
+};
+
 struct LiveLoopSettings {
     std::vector<LiveLoop> loops;           // at most 16 (one MPC bank = one TRACK MUTE page)
+    std::vector<LiveOneShot> oneShots;     // on any pad the loops leave free
     std::string name = "LIVE";             // program and sequence name
     double bpm = 120.0;
     int beatsPerBar = 4;
@@ -37,6 +50,12 @@ struct LiveLoopSettings {
 };
 
 inline constexpr int kMaxLiveLoops = 16;
+
+// Loop i lives on pad i, so pads below the loop count are taken.
+bool isLoopPad(const LiveLoopSettings& settings, int pad);
+// The pad a new one-shot gets: `preferred` if it is free, else the first free
+// pad from bank B on, else any free pad. -1 when all 64 are used.
+int freeLivePad(const LiveLoopSettings& settings, int preferred, int ignoreOneShot = -1);
 
 // The sequence length: every loop's bar count divides it.
 int liveSequenceBars(const LiveLoopSettings& settings);

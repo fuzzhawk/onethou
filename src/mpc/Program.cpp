@@ -335,10 +335,158 @@ std::string sanitiseName(const std::string& utf8Name, std::size_t maxLength) {
     return out;
 }
 
+namespace {
+
+bool isFiller(const std::string& lowerWord) {
+    static const char* const kFiller[] = { "loop", "loops", "sample", "samples", "smp", "the", "and", "of", "a",
+                                           "wav", "wave", "aif", "aiff", "mp3", "flac", "final", "copy", "new",
+                                           "edit", "bounce", "bounced", "audio", "track", "stem", "one", "shot",
+                                           "oneshot", "bpm", "version", "ver", "take", "mono", "stereo" };
+    for (const char* f : kFiller)
+        if (lowerWord == f) return true;
+    return false;
+}
+
+bool isDigitWord(const std::string& w) {
+    return !w.empty() && std::isdigit(static_cast<unsigned char>(w[0])) != 0;
+}
+
+bool isVowel(char c) {
+    switch (std::tolower(static_cast<unsigned char>(c))) {
+        case 'a': case 'e': case 'i': case 'o': case 'u': return true;
+        default: return false;
+    }
+}
+
+// Splits on separators, on letter/digit changes and on lower->Upper (camelCase).
+std::vector<std::string> splitWords(const std::string& s) {
+    std::vector<std::string> words;
+    std::string cur;
+    const auto flush = [&] {
+        if (!cur.empty()) words.push_back(cur);
+        cur.clear();
+    };
+    for (std::size_t i = 0; i < s.size(); ++i) {
+        const auto c = static_cast<unsigned char>(s[i]);
+        if (!std::isalnum(c)) {
+            flush();
+            continue;
+        }
+        if (!cur.empty()) {
+            const auto p = static_cast<unsigned char>(cur.back());
+            const bool digitChange = (std::isdigit(p) != 0) != (std::isdigit(c) != 0);
+            const bool camel = std::islower(p) && std::isupper(c);
+            if (digitChange || camel) flush();
+        }
+        cur.push_back(static_cast<char>(c));
+    }
+    flush();
+    return words;
+}
+
+std::string joinCamel(const std::vector<std::string>& words) {
+    std::string out;
+    for (std::size_t i = 0; i < words.size(); ++i) {
+        std::string w = words[i];
+        // Two numbers in a row would run together: keep them apart.
+        if (i > 0 && isDigitWord(w) && isDigitWord(words[i - 1])) out.push_back('-');
+        if (!w.empty()) w[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(w[0])));
+        out += w;
+    }
+    return out;
+}
+
+std::size_t totalLength(const std::vector<std::string>& words) { return joinCamel(words).size(); }
+
+} // namespace
+
+std::string smartName(const std::string& utf8Name, std::size_t maxLength) {
+    if (maxLength == 0) return {};
+    const std::string clean = sanitiseName(utf8Name, 4096);
+    if (clean.size() <= maxLength) return clean;
+
+    std::vector<std::string> words = splitWords(clean);
+    if (words.empty()) return clean.substr(0, maxLength);
+
+    // 1. Filler words, as long as something is left.
+    {
+        std::vector<std::string> kept;
+        for (const auto& w : words)
+            if (!isFiller(lower(w))) kept.push_back(w);
+        if (!kept.empty()) words = kept;
+    }
+    // Spaces between words read best when that fits.
+    {
+        std::string spaced;
+        for (const auto& w : words) spaced += (spaced.empty() ? "" : " ") + w;
+        if (spaced.size() <= maxLength) return spaced;
+    }
+    // 2. CamelCase.
+    if (totalLength(words) <= maxLength) return joinCamel(words);
+
+    // 3. Inner vowels out of the longest word, one at a time, then
+    // 4. shorten the longest letter word, but not below 3 letters ("Drm").
+    const auto squeeze = [&](std::vector<std::string>& w, std::size_t floor) {
+        while (totalLength(w) > maxLength) {
+            std::size_t best = w.size();
+            for (std::size_t i = 0; i < w.size(); ++i) {
+                if (isDigitWord(w[i])) continue;
+                bool hasInnerVowel = false;
+                for (std::size_t k = 1; k + 1 < w[i].size(); ++k) hasInnerVowel |= isVowel(w[i][k]);
+                if (hasInnerVowel && (best == w.size() || w[i].size() > w[best].size())) best = i;
+            }
+            if (best == w.size()) break;
+            for (std::size_t k = w[best].size() - 2; k >= 1; --k)
+                if (isVowel(w[best][k])) {
+                    w[best].erase(k, 1);
+                    break;
+                }
+        }
+        while (totalLength(w) > maxLength) {
+            std::size_t best = w.size();
+            for (std::size_t i = 0; i < w.size(); ++i)
+                if (!isDigitWord(w[i]) && w[i].size() > floor && (best == w.size() || w[i].size() > w[best].size()))
+                    best = i;
+            if (best == w.size()) return;
+            w[best].pop_back();
+        }
+    };
+    // If that is not enough, drop a whole letter word from the end (keeping
+    // the first word and the numbers, which tell similar files apart) and
+    // start again from the full words.
+    for (;;) {
+        std::vector<std::string> attempt = words;
+        squeeze(attempt, 3);
+        if (totalLength(attempt) <= maxLength) {
+            words = attempt;
+            break;
+        }
+        std::size_t drop = words.size();
+        for (std::size_t i = words.size(); i-- > 1;)
+            if (!isDigitWord(words[i])) {
+                drop = i;
+                break;
+            }
+        if (drop == words.size()) {
+            words = attempt;
+            squeeze(words, 1);
+            break;
+        }
+        words.erase(words.begin() + static_cast<std::ptrdiff_t>(drop));
+    }
+    // Still too long (several numbers): drop words from the front.
+    while (words.size() > 1 && totalLength(words) > maxLength) words.erase(words.begin());
+
+    // 5. Whatever is left.
+    std::string out = joinCamel(words).substr(0, maxLength);
+    while (!out.empty() && (out.back() == ' ' || out.back() == '-')) out.pop_back();
+    return out.empty() ? clean.substr(0, maxLength) : out;
+}
+
 std::string uniqueName(const std::string& base, std::vector<std::string>& taken,
                        std::size_t maxLength) {
-    std::string name = sanitiseName(base, maxLength);
-    if (name.empty()) name = "SAMPLE";
+    std::string name = smartName(base, maxLength);
+    if (name.empty()) name = smartName("SAMPLE", maxLength);
 
     const auto isTaken = [&](const std::string& candidate) {
         const std::string l = lower(candidate);
@@ -349,8 +497,9 @@ std::string uniqueName(const std::string& base, std::vector<std::string>& taken,
 
     std::string candidate = name;
     for (int n = 2; isTaken(candidate) && n < 100000; ++n) {
-        const std::string suffix = "-" + std::to_string(n);
-        candidate = name.substr(0, maxLength - std::min(maxLength, suffix.size())) + suffix;
+        // A short name has no room for the dash.
+        const std::string suffix = (maxLength >= 10 ? "-" : "") + std::to_string(n);
+        candidate = smartName(base.empty() ? name : base, maxLength - std::min(maxLength, suffix.size())) + suffix;
     }
     taken.push_back(candidate);
     return candidate;

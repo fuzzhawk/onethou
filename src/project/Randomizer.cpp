@@ -68,7 +68,7 @@ std::vector<Kit> generateRandomKits(const RandomizerSettings& settings, std::str
         return {};
     }
 
-    const std::string prefix = mpc::sanitiseName(settings.namePrefix.empty() ? "RANDOM" : settings.namePrefix, 12);
+    const std::string prefix = mpc::smartName(settings.namePrefix.empty() ? "RANDOM" : settings.namePrefix, 12);
     for (int k = 0; k < count; ++k) {
         Kit kit = settings.templateKit;
         kit.defaultRender = settings.render;

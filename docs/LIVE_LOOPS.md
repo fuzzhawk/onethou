@@ -32,6 +32,29 @@ that mutes it.
 5. **Export live set...** writes a folder with `NAME.PGM`, `NAME.SEQ` and one
    WAV per loop. Copy the whole folder to the CF card.
 
+## One-shots for finger drumming
+
+The same program can hold drum hits to play by hand over the loops.
+
+1. Build the pads in **KIT BUILDER** as usual (trim, tune, filters, mute
+   groups, layers...).
+2. Select a pad and press **Send to live** (next to Play and Clear pad). It is
+   copied into the live set on the same pad if that pad is free, otherwise on
+   the first free pad from B01 on.
+3. In **LIVE LOOPS**, the one-shot list under the loops shows each one's pad.
+   Pick any pad that a loop doesn't use; clashes are shown in red. Changes made
+   in the Kit tab afterwards are not copied over: send the pad again.
+
+Names are shortened to fit the MPC: 16 characters for samples, programs and
+sequences, and 7 for track names (like the MPC's own "Track01"). The loop list
+shows each loop's track name.
+
+On the MPC, one-shots play like any pad, but **only outside TRACK MUTE**: in
+TRACK MUTE, pads 1-16 mute tracks instead of playing. Press **MAIN** to drum
+and **TRACK MUTE** to switch loops; the sequence keeps playing either way. If
+the one-shots are on bank B-D, press that **BANK** button first; bank A pads
+that hold loops would retrigger a loop if hit in MAIN.
+
 ## On the MPC1000 (stock Akai OS), step by step
 
 ### 1. Load the program (this loads the loops too)

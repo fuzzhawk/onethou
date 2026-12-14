@@ -23,7 +23,7 @@ void LoopView::loadLoop(const std::string& path) {
     if (path.empty()) return;
     ctx_->player->stop(kTagLoop);
     settings_.sourcePath = path;
-    settings_.name = mpc::sanitiseName(acm::pathStem(path), 13);
+    settings_.name = mpc::smartName(acm::pathStem(path), 13);
     {
         std::lock_guard<std::mutex> lock(mutex_);
         preview_.reset();
@@ -113,7 +113,7 @@ void LoopView::exportLoop() {
     ctx_->lastExportFolder = parent;
 
     auto settings = settings_;
-    settings.name = mpc::sanitiseName(settings.name.empty() ? "LOOP" : settings.name, 13);
+    settings.name = mpc::smartName(settings.name.empty() ? "LOOP" : settings.name, 13);
     const std::string folder = acm::pathJoin(parent, settings.name);
     auto report = std::make_shared<project::ExportReport>();
     Context* ctx = ctx_;

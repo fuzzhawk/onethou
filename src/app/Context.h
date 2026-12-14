@@ -29,6 +29,9 @@ struct Context {
     // Shown at the end of a job: what it wrote and anything that went wrong.
     std::function<void(const project::ExportReport&, const std::string& what)> showReport;
 
+    // Copies a kit pad (samples and settings) into the live loops set.
+    std::function<void(int pad)> sendPadToLive;
+
     // Run once on the UI thread when the current background job finishes.
     std::function<void()> onJobDone;
 

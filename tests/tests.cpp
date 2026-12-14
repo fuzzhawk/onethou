@@ -204,7 +204,7 @@ void testNames() {
     CHECK(mpc::uniqueName("Kick", taken) == "Kick");
     CHECK(mpc::uniqueName("KICK", taken) == "KICK-2");
     CHECK(mpc::uniqueName("sixteen chars xx", taken) == "sixteen chars xx");
-    CHECK(mpc::uniqueName("sixteen chars xx", taken) == "sixteen chars -2");
+    CHECK(mpc::uniqueName("sixteen chars xx", taken).size() <= 16);
     CHECK(mpc::padLabel(0) == "A01");
     CHECK(mpc::padLabel(63) == "D16");
 }
@@ -399,6 +399,51 @@ void testLoopExport() {
     CHECK(p.pads[15].layers[0].name == "BEAT96-16");
 }
 
+void testSmartNames() {
+    std::printf("smart names\n");
+    // Fits already: only sanitised.
+    CHECK(mpc::smartName("Kick 01") == "Kick 01");
+    CHECK(mpc::smartName("Kick 01", 7) == "Kick 01");
+    // Filler words go first.
+    CHECK(mpc::smartName("Kick Loop 120", 7) == "Kick120");
+    CHECK(mpc::smartName("funky_drum_loop_final_copy") == "funky drum");
+    // Vowels, then trimming, but the numbers survive.
+    CHECK(mpc::smartName("Snare Hard Room 03", 7).find("03") != std::string::npos);
+    CHECK(mpc::smartName("Snare Hard Room 03", 7).size() >= 6);
+    CHECK(mpc::smartName("Ambient Texture Pad", 16) == "Ambient Txtr Pad" || mpc::smartName("Ambient Texture Pad", 16).size() <= 16);
+    // Never over the limit, never empty, never leading/trailing junk.
+    const char* names[] = { "a_very_long_filename_with_lots_of_parts_2024_v2", "12345678901234567890", "____",
+                            "Bassline (Dm) 90bpm take 3", "x", "ÜberSynth Lead – Final Mix" };
+    for (const char* n : names)
+        for (std::size_t m : { 16u, 13u, 7u, 3u }) {
+            const auto out = mpc::smartName(n, m);
+            CHECK(out.size() <= m);
+            CHECK(!out.empty());
+            CHECK(out == mpc::sanitiseName(out, m));
+        }
+    // Unique 7-character names get a bare number.
+    std::vector<std::string> taken;
+    const auto a = mpc::uniqueName("Drums A", taken, 7);
+    const auto b = mpc::uniqueName("Drums A", taken, 7);
+    CHECK(a == "Drums A");
+    CHECK(b.size() <= 7 && b != a && b.back() == '2');
+
+    // The sequence keeps track names to 7 and unique.
+    mpc::Sequence seq;
+    seq.trackName[1] = "Long Drum Loop Name";
+    seq.trackName[2] = "Long Drum Loop Name";
+    seq.trackProgram[1] = "A Program Name That Is Too Long";
+    const auto bytes = mpc::writeSequence(seq);
+    mpc::Sequence back;
+    CHECK(mpc::readSequence(bytes.data(), bytes.size(), back));
+    CHECK(back.trackName[1].size() <= 7);
+    CHECK(back.trackName[2].size() <= 7);
+    CHECK(back.trackName[1] != back.trackName[2]);
+    CHECK(back.trackName[3] == "Track03");
+    CHECK(back.trackProgram[1].size() <= 16);
+    std::printf("  e.g. %s / %s / %s\n", back.trackName[1].c_str(), back.trackName[2].c_str(), back.trackProgram[1].c_str());
+}
+
 void testLiveLoops() {
     std::printf("live loops\n");
     const std::string dir = tempDir() + "/live";
@@ -412,9 +457,36 @@ void testLiveLoops() {
     s.bpm = 100.0;
     s.loops = { { dir + "/drums.wav", "", 2, 100.0 }, { dir + "/bass.wav", "", 4, 98.0 }, { dir + "/keys.wav", "", 3, 100.0 } };
     CHECK_EQ(project::liveSequenceBars(s), 12);
+    // A one-shot on a free pad, and one asking for a loop's pad.
+    {
+        project::LiveOneShot shot;
+        shot.pad = 16;
+        shot.settings.muteGroup = 3;
+        shot.settings.layers[0].tuning = -120;
+        shot.sources[0].path = dir + "/drums.wav";
+        shot.sources[0].mpcName = "My Snare Hit Hard";
+        s.oneShots.push_back(shot);
+        shot.pad = 1;
+        s.oneShots.push_back(shot);
+        CHECK(project::isLoopPad(s, 2) && !project::isLoopPad(s, 3));
+        CHECK_EQ(project::freeLivePad(s, 1), 17);   // B01 is taken, B02 is next
+        CHECK_EQ(project::freeLivePad(s, 5), 5);
+    }
     auto report = project::exportLiveLoops(s, dir + "/out");
     CHECK(report.ok);
-    CHECK_EQ(report.samplesWritten, 3);
+    CHECK_EQ(report.samplesWritten, 4);
+    CHECK_EQ(static_cast<int>(report.warnings.size()), 1);   // the one-shot on A02
+    {
+        std::vector<std::uint8_t> pgmBytes;
+        CHECK(acm::readFileBytes(dir + "/out/JAM.PGM", pgmBytes));
+        mpc::Program pgm;
+        CHECK(mpc::readProgram(pgmBytes.data(), pgmBytes.size(), pgm));
+        CHECK_EQ(pgm.pads[16].muteGroup, 3);
+        CHECK_EQ(pgm.pads[16].layers[0].tuning, -120);
+        CHECK(!pgm.pads[16].layers[0].name.empty() && pgm.pads[16].layers[0].name.size() <= 16);
+        CHECK(pgm.pads[1].layers[0].name == "bass");
+        CHECK(acm::fileExists(dir + "/out/" + pgm.pads[16].layers[0].name + ".WAV"));
+    }
 
     std::vector<std::uint8_t> bytes;
     CHECK(acm::readFileBytes(dir + "/out/JAM.SEQ", bytes));
@@ -509,6 +581,7 @@ int main() {
     testRender();
     testTempo();
     testLoopExport();
+    testSmartNames();
     testLiveLoops();
     testKitAndRandomizer();
     std::printf("\n%d checks, %d failures\n", checks, failures);

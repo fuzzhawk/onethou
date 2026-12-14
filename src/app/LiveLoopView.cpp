@@ -30,15 +30,125 @@ void LiveLoopView::addLoop(const std::string& path) {
     }
     project::LiveLoop loop;
     loop.path = path;
-    loop.name = mpc::sanitiseName(acm::pathStem(path));
+    loop.name = mpc::smartName(acm::pathStem(path));
     loop.bars = 0;   // filled in by the analysis
     settings_.loops.push_back(loop);
     errors_.emplace_back();
     muted_[static_cast<std::size_t>(count(settings_) - 1)] = false;
     if (settings_.loops.size() == 1 && settings_.name == "LIVE")
-        settings_.name = mpc::sanitiseName(acm::pathStem(path), 13);
+        settings_.name = mpc::smartName(acm::pathStem(path), 13);
     std::lock_guard<std::mutex> lock(mutex_);
     toAnalyse_.push_back(path);
+}
+
+void LiveLoopView::addOneShot(const project::Kit& kit, int pad) {
+    if (pad < 0 || pad >= mpc::kPads) return;
+    project::LiveOneShot shot;
+    shot.settings = kit.program.pads[static_cast<std::size_t>(pad)];
+    shot.sources = kit.sources[static_cast<std::size_t>(pad)];
+    bool any = false;
+    for (const auto& s : shot.sources) any |= !s.empty();
+    if (!any) {
+        ctx_->notify("that pad has no sample", true);
+        return;
+    }
+    shot.pad = project::freeLivePad(settings_, pad);
+    if (shot.pad < 0) {
+        ctx_->notify("every pad is in use", true);
+        return;
+    }
+    settings_.oneShots.push_back(shot);
+    ctx_->notify(mpc::padLabel(pad) + " sent to LIVE LOOPS as pad " + mpc::padLabel(shot.pad));
+}
+
+void LiveLoopView::playOneShot(int index) {
+    if (index < 0 || index >= static_cast<int>(settings_.oneShots.size())) return;
+    const auto& shot = settings_.oneShots[static_cast<std::size_t>(index)];
+    bool first = true;
+    for (int l = 0; l < mpc::kLayers; ++l) {
+        const auto& src = shot.sources[static_cast<std::size_t>(l)];
+        if (src.empty()) continue;
+        auto buffer = ctx_->cache->request(src.path);
+        if (!buffer) continue;
+        const auto& layer = shot.settings.layers[static_cast<std::size_t>(l)];
+        PlayOptions o;
+        o.tag = kTagPreview;
+        o.exclusive = first;
+        first = false;
+        float gain = std::pow(10.0f, src.render.gainDb / 20.0f);
+        if (src.render.normalise) {
+            const float peak = dsp::peakOf(*buffer);
+            if (peak > 1e-6f) gain *= std::pow(10.0f, src.render.normaliseDb / 20.0f) / peak;
+        }
+        o.gain = gain * (layer.level / 100.0f) * (shot.settings.mixerLevel / 100.0f);
+        o.pan = (shot.settings.mixerPan - 50) / 50.0f;
+        o.cents = layer.tuning;
+        o.start = src.render.trimStart;
+        o.end = src.render.trimEnd;
+        o.reverse = src.render.reverse;
+        o.fadeInMs = src.render.fadeInMs;
+        o.fadeOutMs = src.render.fadeOutMs;
+        ctx_->player->play(buffer, o);
+    }
+}
+
+void LiveLoopView::drawOneShots(Rect area) {
+    Ui& ui = *ctx_->ui;
+    const auto& t = theme();
+    DrawList& d = ui.draw();
+    auto& shots = settings_.oneShots;
+
+    Rect head = area.removeFromTop(t.smallRowHeight);
+    ui.label(head, "ONE-SHOTS FOR FINGER DRUMMING  (use \"Send to live\" on a pad in the Kit tab)", t.textDim,
+             t.fontSmall);
+    area.removeFromTop(t.smallPadding);
+    d.addRectFilled(area, t.panelSunken, t.cornerRadiusLarge);
+    if (shots.empty()) {
+        d.addTextClipped(ui.font(t.fontUi), area, t.textFaint,
+                         "No one-shots yet. In KIT BUILDER pick a pad and press \"Send to live\".",
+                         DrawList::Align::Centre);
+        return;
+    }
+    std::vector<std::string> padNames;
+    for (int p = 0; p < mpc::kPads; ++p) padNames.push_back(mpc::padLabel(p));
+
+    const float rowH = t.rowHeight + t.scaled(8.0f);
+    Rect list = ui.beginScroll(ui.id("shots"), area, rowH * static_cast<float>(shots.size()) + t.padding);
+    int remove = -1;
+    for (int i = 0; i < static_cast<int>(shots.size()); ++i) {
+        ui.pushId(1000 + i);
+        auto& shot = shots[static_cast<std::size_t>(i)];
+        Rect r = list.removeFromTop(rowH).deflated(t.scaled(3.0f));
+        d.addRectFilled(r, i % 2 ? t.panel : t.panelRaised, t.cornerRadius);
+        r = r.deflated(t.scaled(2.0f));
+
+        // Pad: any pad that is not a loop's or another one-shot's.
+        bool clash = project::isLoopPad(settings_, shot.pad);
+        for (int j = 0; j < static_cast<int>(shots.size()); ++j)
+            clash |= j != i && shots[static_cast<std::size_t>(j)].pad == shot.pad;
+        int padIndex = std::clamp(shot.pad, 0, mpc::kPads - 1);
+        if (ui.combo(ui.id("pad"), r.removeFromLeft(t.scaled(70.0f)), padNames, padIndex)) shot.pad = padIndex;
+        r.removeFromLeft(t.smallPadding);
+        if (ui.button(ui.id("play"), r.removeFromLeft(t.scaled(50.0f)), "Play")) playOneShot(i);
+        r.removeFromLeft(t.padding);
+        if (ui.button(ui.id("x"), r.removeFromRight(t.scaled(30.0f)), "x", Ui::ButtonStyle::Danger)) remove = i;
+        r.removeFromRight(t.padding);
+
+        int layers = 0;
+        for (const auto& s : shot.sources) layers += s.empty() ? 0 : 1;
+        char info[160];
+        std::snprintf(info, sizeof(info), "%s%s%s", layers > 1 ? (std::to_string(layers) + " layers  ").c_str() : "",
+                      shot.settings.muteGroup > 0 ? ("mute group " + std::to_string(shot.settings.muteGroup) + "  ").c_str() : "",
+                      clash ? (project::isLoopPad(settings_, shot.pad) ? "pad used by a loop: pick another"
+                                                                         : "pad used twice: pick another")
+                            : "");
+        Rect infoRect = r.removeFromRight(std::min(r.width * 0.5f, t.scaled(260.0f)));
+        ui.label(infoRect, info, clash ? t.danger : t.textFaint, t.fontSmall, DrawList::Align::Right);
+        ui.label(r, shot.label(), t.text, t.fontSmall);
+        ui.popId();
+    }
+    ui.endScroll();
+    if (remove >= 0) shots.erase(shots.begin() + remove);
 }
 
 void LiveLoopView::removeLoop(int index) {
@@ -178,7 +288,7 @@ void LiveLoopView::exportLoops() {
     ctx_->lastExportFolder = parent;
 
     auto settings = settings_;
-    settings.name = mpc::sanitiseName(settings.name.empty() ? "LIVE" : settings.name, 13);
+    settings.name = mpc::smartName(settings.name.empty() ? "LIVE" : settings.name, 13);
     const std::string folder = acm::pathJoin(parent, settings.name);
     auto report = std::make_shared<project::ExportReport>();
     Context* ctx = ctx_;
@@ -220,6 +330,12 @@ void LiveLoopView::drawPadGrid(const Rect& area) {
         char label[8];
         std::snprintf(label, sizeof(label), "%d", i + 1);
         d.addText(ui.font(t.fontSmall), { r.x + 5.0f, r.y + 4.0f }, used ? t.text : t.textFaint, label);
+        if (!used) {
+            for (const auto& shot : settings_.oneShots)
+                if (shot.pad == i)
+                    d.addTextClipped(ui.font(t.fontSmall), r.deflated(5.0f), t.textFaint, "1-shot",
+                                     DrawList::Align::Centre);
+        }
         if (used) {
             const auto& name = settings_.loops[static_cast<std::size_t>(i)].name;
             d.addTextClipped(ui.font(t.fontSmall), r.deflated(5.0f), on ? t.text : t.textFaint, name,
@@ -298,9 +414,10 @@ void LiveLoopView::render(const Rect& bounds) {
             onUseSelected();
         top.removeFromLeft(t.smallPadding);
         if (ui.button(ui.id("clear"), top.removeFromLeft(t.scaled(80.0f)), "Clear all", Ui::ButtonStyle::Normal, false,
-                      !settings_.loops.empty())) {
+                      !settings_.loops.empty() || !settings_.oneShots.empty())) {
             stopMix();
             settings_.loops.clear();
+            settings_.oneShots.clear();
             errors_.clear();
             muted_.fill(false);
             tempoFromLoop_ = true;
@@ -374,6 +491,17 @@ void LiveLoopView::render(const Rect& bounds) {
         for (const char* line : lines) ui.label(help.removeFromTop(t.smallRowHeight), line, t.textFaint, t.fontSmall);
     }
 
+    // -- one-shots below the loops ------------------------------------------------
+    {
+        const float h = settings_.oneShots.empty() ? t.scaled(80.0f)
+                                                   : std::min(area.height * 0.4f,
+                                                              t.smallRowHeight + t.smallPadding + t.padding
+                                                                  + (t.rowHeight + t.scaled(8.0f))
+                                                                        * static_cast<float>(settings_.oneShots.size() + 1));
+        drawOneShots(area.removeFromBottom(std::max(h, t.scaled(80.0f))));
+        area.removeFromBottom(t.padding);
+    }
+
     // -- loop list --------------------------------------------------------------
     {
         Rect header = area.removeFromTop(t.smallRowHeight);
@@ -423,6 +551,12 @@ void LiveLoopView::render(const Rect& bounds) {
                 if (ui.textField(ui.id("name"), n.removeFromTop(t.rowHeight), text, "name"))
                     loop.name = mpc::sanitiseName(text);
                 const auto& err = errors_[static_cast<std::size_t>(i)];
+                if (err.empty()) {
+                    // The 7-character name TRACK MUTE shows for this loop.
+                    const std::string track = "track \"" + mpc::smartName(loop.name, mpc::kMaxTrackNameLength) + "\"  ";
+                    Rect tr = n.removeFromLeft(ui.font(t.fontSmall).textWidth(track) + 2.0f);
+                    ui.label(tr, track, t.textDim, t.fontSmall);
+                }
                 ui.label(n, err.empty() ? acm::pathLeaf(loop.path) : err, err.empty() ? t.textFaint : t.danger,
                          t.fontSmall);
 

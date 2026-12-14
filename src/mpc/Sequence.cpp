@@ -82,7 +82,9 @@ std::vector<std::uint8_t> writeSequence(const Sequence& in) {
         put32(b, kBarTableOffset + i * 4,
               (static_cast<std::uint32_t>(i) * barTicks & 0xFFFFFF) | (meterByte << 24));
 
-    // Tracks 1..64. Entry 0 is unused by the MPC and left zero.
+    // Tracks 1..64. Entry 0 is unused by the MPC and left zero. Track names
+    // are kept to 7 characters, like the MPC's own "Track01", and unique.
+    std::vector<std::string> trackNames;
     for (int t = 1; t < kTrackEntries; ++t) {
         const std::size_t at = kTrackTableOffset + static_cast<std::size_t>(t) * kTrackStride;
         std::string name = seq.trackName[t];
@@ -91,8 +93,8 @@ std::vector<std::uint8_t> writeSequence(const Sequence& in) {
             std::snprintf(text, sizeof(text), "Track%02d", t);
             name = text;
         }
-        putText(b, at + 0x00, sanitiseName(name), 16);
-        putText(b, at + 0x11, sanitiseName(seq.trackProgram[t]), 16);
+        putText(b, at + 0x00, uniqueName(name, trackNames, kMaxTrackNameLength), 16);
+        putText(b, at + 0x11, smartName(seq.trackProgram[t]), 16);
         b[at + 0x22] = 0xFF;      // MIDI out: off
         b[at + 0x23] = 0x00;      // drum track
         b[at + 0x24] = 0x64;      // velocity ratio 100%
