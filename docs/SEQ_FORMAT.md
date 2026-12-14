@@ -14,15 +14,18 @@ correctly (8 bars, 80.0 bpm, 76 note events; run the tests with
 | 0x001C | u16 | bars |
 | 0x0020 | u16 | tempo x 10 |
 | 0x0030 | (bars+1) x u32 | bar start tick (24 bits) \| 0x60 << 24 |
-| 0x0FD0 | 65 x 0x30 | tracks; entry 0 unused, entry n = track n. +0x00 name (16), +0x11 program name (16) |
+| 0x0FD0 | 65 x 0x30 | tracks; entry 0 unused, entry n = track n. +0x00 name (16), +0x11 program name (16), +0x22 program link (0x01 = set, 0xFF = PGM OFF), +0x23 0x01 when the track has events |
 | 0x1C00 | 16 | marker (FF..) |
 | 0x1C10 | 16 each | events: u32 tick, u8 track, u8 0x90, note, velocity, u16 length, 6 x 0 |
 | end | 16 | tick 0x7FFFFFFF, then FF |
 
 96 ticks per quarter note. The first event is a tempo record (type 0x81, value 10000).
 
-## Not yet confirmed on hardware
+## Confirmed on hardware
 
-The writer has not been loaded on a real MPC1000 yet. If a generated `.SEQ`
-does not load or play, please save an empty 1-bar sequence from the MPC and
-compare it, or open an issue with both files.
+Generated sequences load and play on a stock-OS MPC1000. The program link byte
+(+0x22 in a track entry) was found by comparing a generated sequence with the
+same sequence saved back from the MPC: with 0xFF there the MPC shows PGM OFF
+even though the program name is written. Inside an `.ALL` memory save each
+sequence is the same block, with the sequence name at +0x04 in place of the
+version string.

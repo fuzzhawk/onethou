@@ -85,6 +85,8 @@ std::vector<std::uint8_t> writeSequence(const Sequence& in) {
     // Tracks 1..64. Entry 0 is unused by the MPC and left zero. Track names
     // are kept to 7 characters, like the MPC's own "Track01", and unique.
     std::vector<std::string> trackNames;
+    bool trackUsed[kTrackEntries] = {};
+    for (const auto& e : events) trackUsed[e.track] = true;
     for (int t = 1; t < kTrackEntries; ++t) {
         const std::size_t at = kTrackTableOffset + static_cast<std::size_t>(t) * kTrackStride;
         std::string name = seq.trackName[t];
@@ -95,8 +97,13 @@ std::vector<std::uint8_t> writeSequence(const Sequence& in) {
         }
         putText(b, at + 0x00, uniqueName(name, trackNames, kMaxTrackNameLength), 16);
         putText(b, at + 0x11, smartName(seq.trackProgram[t]), 16);
-        b[at + 0x22] = 0xFF;      // MIDI out: off
-        b[at + 0x23] = 0x00;      // drum track
+        // +0x22 is what links the track to its program: 0xFF means PGM OFF
+        // whatever name is written at +0x11, and 0x01 is what the MPC saves
+        // for a track whose PGM is set (seen in a memory save from an
+        // MPC1000 on the stock OS). +0x23 is 0x01 on tracks holding events.
+        const bool hasProgram = !seq.trackProgram[t].empty();
+        b[at + 0x22] = hasProgram ? 0x01 : 0xFF;
+        b[at + 0x23] = trackUsed[t] ? 0x01 : 0x00;
         b[at + 0x24] = 0x64;      // velocity ratio 100%
         b[at + 0x28] = 0x1E;
         b[at + 0x2A] = 0x6E;

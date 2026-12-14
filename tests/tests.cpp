@@ -441,6 +441,9 @@ void testSmartNames() {
     CHECK(back.trackName[1] != back.trackName[2]);
     CHECK(back.trackName[3] == "Track03");
     CHECK(back.trackProgram[1].size() <= 16);
+    // The program link byte: set where a program is named, OFF elsewhere.
+    CHECK_EQ(static_cast<int>(bytes[0xFD0 + 1 * 0x30 + 0x22]), 0x01);
+    CHECK_EQ(static_cast<int>(bytes[0xFD0 + 2 * 0x30 + 0x22]), 0xFF);
     std::printf("  e.g. %s / %s / %s\n", back.trackName[1].c_str(), back.trackName[2].c_str(), back.trackProgram[1].c_str());
 }
 
